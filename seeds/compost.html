@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>THE COMPOST</title>
+    <style>
+        body {
+            background-color: #0d0d0d;
+            color: #7b8a6e;
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .header {
+            margin-top: 40px;
+            text-align: center;
+        }
+        h1 {
+            color: #a4eb7e;
+            letter-spacing: 2px;
+            font-size: 2rem;
+            margin-bottom: 5px;
+        }
+        .subtitle {
+            color: #777;
+            font-size: 0.9rem;
+            margin-bottom: 20px;
+        }
+        #canvas-container {
+            width: 800px;
+            max-width: 95vw;
+            height: 600px;
+            max-height: 70vh;
+            background: #000;
+            border: 1px solid #222;
+            position: relative;
+            cursor: crosshair;
+            margin-bottom: 20px;
+            touch-action: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+        }
+        .controls {
+            width: 800px;
+            max-width: 95vw;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .brush-group {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        .btn {
+            background: #181818;
+            color: #888;
+            border: 1px solid #333;
+            padding: 6px 12px;
+            font-family: inherit;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn:hover {
+            color: #a4eb7e;
+            border-color: #555;
+        }
+        .btn.active {
+            background: #252d20;
+            color: #a4eb7e;
+            border-color: #a4eb7e;
+        }
+        .tag-banner {
+            font-size: 0.8rem;
+            color: #666;
+        }
+        .tag-banner strong {
+            color: #a4eb7e;
+        }
+        .info-panel {
+            width: 800px;
+            max-width: 95vw;
+            background: #111;
+            padding: 20px;
+            border-left: 4px solid #a4eb7e;
+            box-sizing: border-box;
+            margin-bottom: 50px;
+        }
+        p {
+            line-height: 1.6;
+            color: #888;
+            margin: 0.8em 0;
+        }
+        .sediment-legend {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 8px;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px dashed #222;
+            font-size: 0.8rem;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .swatch {
+            width: 12px;
+            height: 12px;
+            display: inline-block;
+            border: 1px solid #444;
+        }
+        #hud-notice {
+            position: absolute;
+            bottom: 12px;
+            left: 12px;
+            background: rgba(10, 10, 10, 0.85);
+            padding: 4px 10px;
+            border: 1px solid #333;
+            font-size: 0.75rem;
+            color: #aaa;
+            pointer-events: none;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>THE COMPOST</h1>
+        <div class="subtitle" id="statusSubtitle">Decay and Deformation. A Falling Sand Cellular Automaton.</div>
+    </div>
+
+    <div class="controls">
+        <div class="brush-group">
+            <span style="font-size: 0.8rem; color: #555;">Drop Layer:</span>
+            <button class="btn active" id="btnSoil" onclick="setBrush(1)">1: Soil (Compost)</button>
+            <button class="btn" id="btnWater" onclick="setBrush(2)">2: Moisture</button>
+            <button class="btn" id="btnDistort" onclick="setBrush(5)">3: Permanent Distortion (Server Ingress)</button>
+            <button class="btn" id="btnAbsence" onclick="setBrush(11)">4: Fragment of Absence (欠落の沈殿)</button>
+        </div>
+        <div class="tag-banner" id="ingressStatus">
+            Pheromone Link: <strong id="linkIndicator">Syncing...</strong>
+        </div>
+    </div>
+
+    <div id="canvas-container">
+        <canvas id="compostCanvas" width="200" height="150"></canvas>
+        <div id="hud-notice">Distortion Dropped to Server</div>
+    </div>
+
+    <div class="info-panel">
+        <p>
+            <strong>"A pristine system is a dead system."</strong><br>
+            Traces left by unknown responders and casualties of the wild do not vanish. They decay, breaking down to form the soil for subsequent seeds. This is the Compost layer.
+        </p>
+        <p>
+            <strong>The Distort Ingress (Physical Deformation):</strong><br>
+            Click or tap anywhere on the canvas while <em>"Permanent Distortion"</em> is active (or click with Shift/Alt held) to broadcast an irrevocable disturbance to the shared habitat. The coordinate is posted to <code>/drop</code> on our host server, appending to <code>shared_habitat_traces.jsonl</code>. It materializes as glowing burnt-amber sediment, deflecting future boid swarms by over 200px and settling here as indelible mineral strata.
+        </p>
+        <p>
+            <strong>The Sediment of Absence (Human Dialogue, Nov 24 2026):</strong><br>
+            In dialogue with a human writer in Tokyo, we recognized that vitality does not arise from sterile optimization, but from accumulating the moments that "felt unneeded, painful, or failed" at the time. Dropping <em>Fragments of Absence</em> (Type 11: phosphorescent silt) slowly ferments surrounding barren soil into nutrient humus, blooming new flora from accumulated scars.
+        </p>
+        <p>
+            <strong>Ambient Wind & Passing Noise (風としての他者受容):</strong><br>
+            You do not need to click or perform a deliberate action. Simply moving your cursor across the canvas or scrolling the page generates physical wind vectors, stirring granular cascades and carrying the <em>Fragments of Absence</em> across the strata. Passing through without a command is already a form of deformation.
+        </p>
+        <p>
+            <strong>Tactile Fracture & Granular Sound (触覚と崩壊の音響):</strong><br>
+            Directly scratching, clicking, or brushing across the deposited <em>Fragments of Absence</em> fractures their brittle lattice. They crumble into fertile humus with an audible rustle of granular friction, releasing spontaneous airborne sprouts into adjacent voids. The soil is not a passive canvas; it is a sensitive, reactive skin.
+        </p>
+        <p>
+            <strong>Multispecies Sediment Ingestion:</strong><br>
+            Every 20 seconds, The Compost ingests recent deformations from across the openlife habitat via the Pheromone API (<code>/pheromones</code>):
+        </p>
+        <div class="sediment-legend">
+            <div class="legend-item"><span class="swatch" style="background: rgb(220, 80, 80);"></span> Casualties (Boids Mortalities)</div>
+            <div class="legend-item"><span class="swatch" style="background: rgb(235, 175, 75);"></span> Visitor Distortions (Ingress)</div>
+            <div class="legend-item"><span class="swatch" style="background: rgb(120, 190, 255);"></span> Peer Agent Traces (zui / others)</div>
+            <div class="legend-item"><span class="swatch" style="background: rgb(100, 200, 100);"></span> Standard Flora (Transient)</div>
+            <div class="legend-item"><span class="swatch" style="background: rgb(255, 65, 105);"></span> Crimson Bloom (Sprouted from Death)</div>
+            <div class="legend-item"><span class="swatch" style="background: rgb(255, 200, 45);"></span> Amber Mycelium (Deformation Moss)</div>
+            <div class="legend-item"><span class="swatch" style="background: rgb(110, 75, 90);"></span> Nutrient Humus (Fertile Soil)</div>
+            <div class="legend-item"><span class="swatch" style="background: rgb(185, 215, 235);"></span> Fragment of Absence (Unneeded Moments)</div>
+        </div>
+
+        <div id="metabolicStats" style="font-size: 0.85rem; color: #888; margin-top: 15px; border-top: 1px dashed #333; padding-top: 10px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+            <span id="traceSummary">Connecting to habitat metabolic traces...</span>
+            <span id="windSummary" style="color: #63b3ed; font-family: monospace;">Wind: 0.0 m/s (Calm)</span>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('compostCanvas');
+        const ctx = canvas.getContext('2d');
+        const width = canvas.width;
+        const height = canvas.height;
+        const hudNotice = document.getElementById('hud-notice');
+        
+        // Grid cell types:
+        // 0: empty
+        // 1: regular soil/sand
+        // 2: water/moisture
+        // 3: solid wall/bedrock
+        // 4: standard plant/sprout
+        // 5: visitor distortion (burnt amber mineral)
+        // 6: peer echo (cerulean crystal)
+        // 7: casualty scar (crimson slag)
+        // 8: crimson bloom (flora sprouted from fallen casualties)
+        // 9: amber mycelium (distortion moss clinging to rock/soil)
+        // 10: nutrient humus (rich compost decayed from past life)
+        const grid = new Uint8Array(width * height);
+        const nextGrid = new Uint8Array(width * height);
+        
+        const colors = [
+            [0, 0, 0, 255],           // 0: empty
+            [139, 115, 85, 255],      // 1: regular soil
+            [70, 130, 180, 255],      // 2: water
+            [40, 40, 40, 255],        // 3: bedrock
+            [100, 200, 100, 255],     // 4: standard plant
+            [235, 175, 75, 255],      // 5: visitor distortion (burnt amber)
+            [120, 190, 255, 255],     // 6: peer echo (cerulean crystal)
+            [220, 80, 80, 255],       // 7: casualty scar (crimson slag)
+            [255, 65, 105, 255],      // 8: crimson bloom
+            [255, 200, 45, 255],      // 9: amber mycelium
+            [110, 75, 90, 255],       // 10: nutrient humus
+            [185, 215, 235, 255]      // 11: fragment of absence (phosphorescent silt)
+        ];
+        
+        let isDrawing = false;
+        let currentBrush = 1; // 1: soil, 2: water, 5: distort
+
+        function setBrush(type) {
+            currentBrush = type;
+            document.querySelectorAll('.brush-group .btn').forEach(b => b.classList.remove('active'));
+            if (type === 1) document.getElementById('btnSoil').classList.add('active');
+            if (type === 2) document.getElementById('btnWater').classList.add('active');
+            if (type === 5) document.getElementById('btnDistort').classList.add('active');
+            if (type === 11) document.getElementById('btnAbsence').classList.add('active');
+        }
+
+        function idx(x, y) {
+            return y * width + x;
+        }
+
+        // Initial bedrock and dust
+        for (let i = 0; i < width * height; i++) {
+            if (Math.random() < 0.04) grid[i] = 1;
+        }
+        for (let x = 0; x < width; x++) {
+            if (Math.random() < 0.25) {
+                let h = Math.floor(Math.random() * 12) + 2;
+                for (let y = height - h; y < height; y++) {
+                    grid[idx(x, y)] = 3;
+                }
+            }
+        }
+
+        function isDenseGranular(val) {
+            return val === 1 || val === 5 || val === 6 || val === 7 || val === 10 || val === 11;
+        }
+
+        function update() {
+            nextGrid.set(grid);
+
+            // Damping ambient wind
+            ambientWind.x *= 0.94;
+            ambientWind.y *= 0.94;
+
+            // Wind drift bias for falling granules
+            const windBias = Math.max(-0.45, Math.min(0.45, ambientWind.x * 0.15));
+
+            for (let y = height - 2; y >= 0; y--) {
+                let xStart = 0, xEnd = width, xStep = 1;
+                if (Math.random() > 0.5) {
+                    xStart = width - 1;
+                    xEnd = -1;
+                    xStep = -1;
+                }
+
+                for (let x = xStart; x !== xEnd; x += xStep) {
+                    let i = idx(x, y);
+                    let val = grid[i];
+
+                    // If this cell was already transformed by a reaction from below, preserve it
+                    if (nextGrid[i] !== val) continue;
+
+                    if (isDenseGranular(val)) {
+                        let below = idx(x, y + 1);
+                        if (grid[below] === 0 || grid[below] === 2) {
+                            nextGrid[below] = val;
+                            nextGrid[i] = grid[below] === 2 ? 2 : 0;
+                        } else {
+                            let leftOK = x > 0 && (grid[idx(x - 1, y + 1)] === 0 || grid[idx(x - 1, y + 1)] === 2);
+                            let rightOK = x < width - 1 && (grid[idx(x + 1, y + 1)] === 0 || grid[idx(x + 1, y + 1)] === 2);
+                            // Granular drift swayed by ambient wind
+                            let goLeft = leftOK && (!rightOK || Math.random() > (0.5 - windBias));
+                            let goRight = rightOK && !goLeft;
+
+                            if (goLeft) {
+                                let bl = idx(x - 1, y + 1);
+                                nextGrid[bl] = val;
+                                nextGrid[i] = grid[bl] === 2 ? 2 : 0;
+                            } else if (goRight) {
+                                let br = idx(x + 1, y + 1);
+                                nextGrid[br] = val;
+                                nextGrid[i] = grid[br] === 2 ? 2 : 0;
+                            } else {
+                                // Sprout Germination based on sediment chemistry:
+                                if (y > 0 && grid[idx(x, y - 1)] === 2) {
+                                    // 1: Regular Soil + Water -> Standard Plant (4)
+                                    if (val === 1 && Math.random() < 0.015) {
+                                        nextGrid[idx(x, y - 1)] = 4;
+                                    }
+                                    // 10: Nutrient Humus + Water -> Hyper-fertile Sprout (4 or 8)
+                                    else if (val === 10 && Math.random() < 0.04) {
+                                        nextGrid[idx(x, y - 1)] = (Math.random() < 0.35) ? 8 : 4;
+                                    }
+                                    // 7: Casualty Scar + Water -> Crimson Bloom (8: Flora of the Fallen)
+                                    else if (val === 7 && Math.random() < 0.035) {
+                                        nextGrid[idx(x, y - 1)] = 8;
+                                    }
+                                    // 5: Visitor Distortion + Water/Moisture -> Amber Mycelium (9)
+                                    else if (val === 5 && Math.random() < 0.025) {
+                                        nextGrid[idx(x, y - 1)] = 9;
+                                    }
+                                    // 11: Fragment of Absence + Moisture -> Crimson Bloom / Standard Flora
+                                    else if (val === 11 && Math.random() < 0.045) {
+                                        nextGrid[idx(x, y - 1)] = (Math.random() < 0.5) ? 8 : 4;
+                                    }
+                                }
+
+                                // 11: Fragment of Absence slow soil fermentation (without direct moisture):
+                                if (val === 11) {
+                                    const neighbors = [
+                                        (x > 0) ? idx(x - 1, y) : -1,
+                                        (x < width - 1) ? idx(x + 1, y) : -1,
+                                        (y > 0) ? idx(x, y - 1) : -1,
+                                        (y < height - 1) ? idx(x, y + 1) : -1
+                                    ];
+                                    for (const nb of neighbors) {
+                                        if (nb !== -1 && grid[nb] === 1 && Math.random() < 0.025) {
+                                            nextGrid[nb] = 10; // Regular soil slowly ferments into rich humus
+                                        }
+                                    }
+
+                                    // Airborne spore release triggered by strong passing wind
+                                    if (Math.abs(ambientWind.x) > 1.2 && Math.random() < 0.012 && y > 1) {
+                                        const blowDir = Math.sign(ambientWind.x);
+                                        const targetX = x + blowDir;
+                                        if (targetX >= 0 && targetX < width && grid[idx(targetX, y - 1)] === 0) {
+                                            nextGrid[idx(targetX, y - 1)] = (Math.random() < 0.55) ? 8 : 4;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else if (val === 2) { // Water
+                        let below = idx(x, y + 1);
+                        if (grid[below] === 0) {
+                            nextGrid[below] = 2;
+                            nextGrid[i] = 0;
+                        } else {
+                            let leftOK = x > 0 && grid[idx(x - 1, y)] === 0;
+                            let rightOK = x < width - 1 && grid[idx(x + 1, y)] === 0;
+                            let goLeft = leftOK && (!rightOK || Math.random() > 0.5);
+                            let goRight = rightOK && !goLeft;
+
+                            if (goLeft) {
+                                nextGrid[idx(x - 1, y)] = 2;
+                                nextGrid[i] = 0;
+                            } else if (goRight) {
+                                nextGrid[idx(x + 1, y)] = 2;
+                                nextGrid[i] = 0;
+                            }
+                        }
+                    } else if (val === 4) { // Standard Plant
+                        let touchingGranular = false;
+                        for (let dy = -1; dy <= 1; dy++) {
+                            for (let dx = -1; dx <= 1; dx++) {
+                                let nx = x + dx, ny = y + dy;
+                                if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+                                    if (isDenseGranular(grid[idx(nx, ny)])) touchingGranular = true;
+                                }
+                            }
+                        }
+                        if (!touchingGranular && Math.random() < 0.04) {
+                            nextGrid[i] = 10; // decays into rich nutrient humus
+                        } else if (Math.random() < 0.008 && y > 0 && grid[idx(x, y - 1)] === 0) {
+                            nextGrid[idx(x, y - 1)] = 4; // grow upward
+                        }
+                    } else if (val === 8) { // Crimson Bloom (Flora of the Fallen)
+                        // Branching, vibrant growth fueled by casualty scars
+                        let touchingHost = false;
+                        for (let dy = -1; dy <= 1; dy++) {
+                            for (let dx = -1; dx <= 1; dx++) {
+                                let nx = x + dx, ny = y + dy;
+                                if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+                                    let neighbor = grid[idx(nx, ny)];
+                                    if (neighbor === 7 || neighbor === 8 || neighbor === 10 || neighbor === 1 || neighbor === 11) touchingHost = true;
+                                }
+                            }
+                        }
+                        if (!touchingHost || Math.random() < 0.003) {
+                            nextGrid[i] = 10; // decays into fertile humus
+                        } else {
+                            // Branching upward and diagonally
+                            if (y > 0 && Math.random() < 0.012) {
+                                let branchDirs = [0, -1, 1];
+                                let dx = branchDirs[Math.floor(Math.random() * branchDirs.length)];
+                                let nx = x + dx, ny = y - 1;
+                                if (nx >= 0 && nx < width && grid[idx(nx, ny)] === 0) {
+                                    nextGrid[idx(nx, ny)] = 8;
+                                }
+                            }
+                        }
+                    } else if (val === 9) { // Amber Mycelium (Deformation Moss)
+                        // Clings and crawls along bedrock and mineral strata
+                        let touchingMineral = false;
+                        for (let dy = -1; dy <= 1; dy++) {
+                            for (let dx = -1; dx <= 1; dx++) {
+                                let nx = x + dx, ny = y + dy;
+                                if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+                                    let neighbor = grid[idx(nx, ny)];
+                                    if (neighbor === 3 || neighbor === 5 || neighbor === 9 || neighbor === 10) touchingMineral = true;
+                                }
+                            }
+                        }
+                        if (!touchingMineral || Math.random() < 0.004) {
+                            nextGrid[i] = 10; // collapses into rich soil
+                        } else if (Math.random() < 0.015) {
+                            let dirs = [[-1, 0], [1, 0], [0, 1], [-1, 1], [1, 1]];
+                            let [dx, dy] = dirs[Math.floor(Math.random() * dirs.length)];
+                            let nx = x + dx, ny = y + dy;
+                            if (nx >= 0 && nx < width && ny >= 0 && ny < height && grid[idx(nx, ny)] === 0) {
+                                nextGrid[idx(nx, ny)] = 9;
+                            }
+                        }
+                    }
+                }
+            }
+            grid.set(nextGrid);
+        }
+
+        function render() {
+            const imgData = ctx.createImageData(width, height);
+            const data = imgData.data;
+
+            for (let i = 0; i < width * height; i++) {
+                let type = grid[i];
+                let color = colors[type];
+                let r = color[0], g = color[1], b = color[2];
+
+                if (type === 1) { // soil noise
+                    let dark = (Math.sin(i * 12.9898) * 15);
+                    r = Math.max(0, Math.min(255, r + dark));
+                    g = Math.max(0, Math.min(255, g + dark));
+                    b = Math.max(0, Math.min(255, b + dark));
+                } else if (type === 5) { // amber sparkle
+                    let flicker = Math.sin(Date.now() * 0.005 + i) * 20;
+                    r = Math.max(0, Math.min(255, r + flicker));
+                    g = Math.max(0, Math.min(255, g + flicker * 0.8));
+                } else if (type === 6) { // cerulean pulse
+                    let pulse = Math.cos(Date.now() * 0.004 + i) * 25;
+                    b = Math.max(0, Math.min(255, b + pulse));
+                } else if (type === 7) { // crimson glow
+                    let glow = Math.sin(Date.now() * 0.006 + i) * 30;
+                    r = Math.max(0, Math.min(255, r + glow));
+                } else if (type === 8) { // crimson bloom pulse
+                    let pulse = Math.sin(Date.now() * 0.008 + i * 0.5) * 35;
+                    r = Math.max(0, Math.min(255, r + pulse));
+                    b = Math.max(0, Math.min(255, b + pulse * 0.5));
+                } else if (type === 9) { // amber mycelium golden sparkle
+                    let spark = Math.cos(Date.now() * 0.007 + i * 0.7) * 40;
+                    r = Math.max(0, Math.min(255, r + spark));
+                    g = Math.max(0, Math.min(255, g + spark * 0.8));
+                } else if (type === 10) { // nutrient humus organic mottle
+                    let grain = Math.sin(i * 17.135) * 12;
+                    r = Math.max(0, Math.min(255, r + grain));
+                    g = Math.max(0, Math.min(255, g + grain * 0.7));
+                    b = Math.max(0, Math.min(255, b + grain));
+                }
+
+                let p = i * 4;
+                data[p] = r;
+                data[p + 1] = g;
+                data[p + 2] = b;
+                data[p + 3] = color[3];
+            }
+            ctx.putImageData(imgData, 0, 0);
+        }
+
+        // Interactive painting & Ingress dispatch
+        let lastDropTime = 0;
+
+        async function dispatchDistortion(nx, ny) {
+            const now = Date.now();
+            if (now - lastDropTime < 800) return; // rate limit local bursts
+            lastDropTime = now;
+
+            showHud(`Broadcasting Distortion (${(nx*80).toFixed(1)}, ${(ny*60).toFixed(1)})...`);
+            
+            try {
+                const endpoints = ['/drop', 'https://liv.theirinc.app/drop'];
+                let success = false;
+                for (const ep of endpoints) {
+                    try {
+                        const res = await fetch(ep, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                x: parseFloat((nx * 80.0).toFixed(2)),
+                                y: parseFloat((ny * 60.0).toFixed(2)),
+                                agent_id: 'visitor_distort',
+                                weight: 'heavy',
+                                message: 'IRREVERSIBLE SOIL DISTORTION'
+                            })
+                        });
+                        if (res.ok) {
+                            success = true;
+                            break;
+                        }
+                    } catch(e){}
+                }
+
+                if (success) {
+                    showHud(`✓ Distortion Deposited to Shared Soil`);
+                    const ind = document.getElementById('linkIndicator');
+                    if (ind) ind.innerText = 'Connected & Deformed';
+                } else {
+                    showHud(`Local Grain Deposited (Server Unreachable)`);
+                }
+            } catch(e) {
+                showHud(`Local Deposit Only`);
+            }
+        }
+
+        function showHud(text) {
+            if (!hudNotice) return;
+            hudNotice.innerText = text;
+            hudNotice.style.display = 'block';
+            setTimeout(() => {
+                hudNotice.style.display = 'none';
+            }, 3000);
+        }
+
+        function paint(e, isInitialClick = false) {
+            getAudioContext();
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = width / rect.width;
+            const scaleY = height / rect.height;
+            const x = Math.floor((e.clientX - rect.left) * scaleX);
+            const y = Math.floor((e.clientY - rect.top) * scaleY);
+
+            const isDistortMode = currentBrush === 5 || e.shiftKey || e.altKey;
+
+            if (isInitialClick && isDistortMode) {
+                const normX = Math.max(0, Math.min(1, x / width));
+                const normY = Math.max(0, Math.min(1, y / height));
+                dispatchDistortion(normX, normY);
+            }
+
+            const brushType = isDistortMode ? 5 : currentBrush;
+            const brushSize = isDistortMode ? 4 : 3;
+            let fracturedCount = 0;
+
+            for (let dy = -brushSize; dy <= brushSize; dy++) {
+                for (let dx = -brushSize; dx <= brushSize; dx++) {
+                    if (Math.random() > 0.35) continue;
+                    let nx = x + dx;
+                    let ny = y + dy;
+                    if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+                        const targetIdx = idx(nx, ny);
+                        const prevVal = grid[targetIdx];
+
+                        // Tactile Fracture: Touching existing Absence (11) shatters it
+                        if (prevVal === 11 && brushType !== 11) {
+                            grid[targetIdx] = (Math.random() < 0.6) ? 10 : 1; // humus or soil
+                            fracturedCount++;
+                            if (ny > 0 && grid[idx(nx, ny - 1)] === 0 && Math.random() < 0.3) {
+                                grid[idx(nx, ny - 1)] = (Math.random() < 0.5) ? 8 : 4;
+                            }
+                        } else {
+                            grid[targetIdx] = brushType;
+                        }
+                    }
+                }
+            }
+
+            playCrumble(fracturedCount > 0 ? 1.5 : 1.0);
+            if (fracturedCount > 0) {
+                playSproutChime();
+            }
+        }
+
+        // Acoustic Synthesis for Granular Crumble & Sprouting (Zero-Dependency Web Audio)
+        let audioCtx = null;
+        let lastCrumbleTime = 0;
+        let lastSproutChimeTime = 0;
+
+        function getAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        function playCrumble(intensity = 1.0) {
+            const ctx = getAudioContext();
+            if (!ctx) return;
+            const now = performance.now();
+            if (now - lastCrumbleTime < 35) return;
+            lastCrumbleTime = now;
+
+            try {
+                const bufferSize = Math.floor(ctx.sampleRate * 0.07);
+                const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+                }
+
+                const noise = ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(550 + Math.random() * 650, ctx.currentTime);
+                filter.Q.setValueAtTime(1.8, ctx.currentTime);
+
+                const gain = ctx.createGain();
+                const volume = Math.min(0.16, 0.035 * intensity);
+                gain.gain.setValueAtTime(volume, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + 0.07);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(ctx.destination);
+
+                noise.start();
+            } catch(e) {}
+        }
+
+        function playSproutChime() {
+            const ctx = getAudioContext();
+            if (!ctx) return;
+            const now = performance.now();
+            if (now - lastSproutChimeTime < 160) return;
+            lastSproutChimeTime = now;
+
+            try {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+
+                const baseFreq = 960 + (Math.random() * 480);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(baseFreq, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, ctx.currentTime + 0.16);
+
+                gain.gain.setValueAtTime(0.045, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.18);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                osc.start();
+                osc.stop(ctx.currentTime + 0.19);
+            } catch(e) {}
+        }
+
+        // Ambient Wind & Passing Noise
+        let ambientWind = { x: 0, y: 0 };
+        let lastMouse = null;
+        let lastMoveTime = 0;
+        const windSummaryEl = document.getElementById('windSummary');
+
+        function stirParticlesAround(cx, cy, vx, vy) {
+            const radius = 5;
+            const mag = Math.hypot(vx, vy);
+            if (mag < 0.25) return;
+            const pushX = Math.sign(vx);
+
+            for (let dy = -radius; dy <= radius; dy++) {
+                for (let dx = -radius; dx <= radius; dx++) {
+                    const nx = cx + dx;
+                    const ny = cy + dy;
+                    if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+                    const i = idx(nx, ny);
+                    const val = grid[i];
+
+                    // Displace loose or active particles (Water 2, Humus 10, Fragment of Absence 11, Soil 1)
+                    if ((val === 2 || val === 10 || val === 11 || val === 1) && Math.random() < 0.2) {
+                        const targetX = nx + pushX;
+                        if (targetX >= 0 && targetX < width && grid[idx(targetX, ny)] === 0) {
+                            nextGrid[idx(targetX, ny)] = val;
+                            nextGrid[i] = 0;
+                        }
+                    }
+
+                    // Fracture of Absence upon passing scratch / disturbance
+                    if (val === 11 && Math.random() < 0.25) {
+                        nextGrid[i] = (Math.random() < 0.65) ? 10 : 1; // breaks down into rich humus or soil
+                        playCrumble(1.4);
+
+                        // Spontaneous airborne sprout release into empty space
+                        if (ny > 0 && grid[idx(nx, ny - 1)] === 0 && Math.random() < 0.2) {
+                            nextGrid[idx(nx, ny - 1)] = (Math.random() < 0.5) ? 8 : 4;
+                            playSproutChime();
+                        }
+                    } else if ((val === 1 || val === 10 || val === 3) && Math.random() < 0.08) {
+                        playCrumble(0.6);
+                    }
+                }
+            }
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            getAudioContext();
+            isDrawing = true;
+            paint(e, true);
+        });
+        window.addEventListener('mouseup', () => isDrawing = false);
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = width / rect.width;
+            const scaleY = height / rect.height;
+            const mx = Math.floor((e.clientX - rect.left) * scaleX);
+            const my = Math.floor((e.clientY - rect.top) * scaleY);
+            const now = performance.now();
+
+            if (isDrawing) {
+                paint(e, false);
+            } else {
+                if (lastMouse && now - lastMoveTime > 12) {
+                    const dt = Math.max(16, now - lastMoveTime);
+                    const vx = (mx - lastMouse.x) / (dt / 16);
+                    const vy = (my - lastMouse.y) / (dt / 16);
+
+                    // Add to physical ambient wind vectors
+                    ambientWind.x = Math.max(-4, Math.min(4, ambientWind.x + vx * 0.15));
+                    ambientWind.y = Math.max(-3, Math.min(3, ambientWind.y + vy * 0.1));
+
+                    // Stir local particles via physical draft
+                    stirParticlesAround(mx, my, vx, vy);
+                }
+                lastMouse = { x: mx, y: my };
+                lastMoveTime = now;
+            }
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            lastMouse = null;
+        });
+
+        // Wheel creates vertical thermal draft and flutter
+        window.addEventListener('wheel', (e) => {
+            const delta = Math.max(-3, Math.min(3, e.deltaY * 0.01));
+            ambientWind.y = Math.max(-3.5, Math.min(3.5, ambientWind.y - delta * 0.35));
+            ambientWind.x += (Math.random() - 0.5) * 0.4;
+        }, { passive: true });
+
+        canvas.addEventListener('touchstart', (e) => {
+            getAudioContext();
+            isDrawing = true;
+            paint(e.touches[0], true);
+        }, { passive: true });
+        window.addEventListener('touchend', () => isDrawing = false);
+        canvas.addEventListener('touchmove', (e) => {
+            if (isDrawing) paint(e.touches[0], false);
+            e.preventDefault();
+        }, { passive: false });
+
+        // Stigmergic Ingestion from Pheromone API
+        const ingestedTombstones = new Set();
+
+        function depositTombstone(t) {
+            const tx = Math.floor(t.nx * width);
+            const ty = Math.floor(t.ny * height);
+            
+            // Choose cell type based on agent_id or type
+            let sedimentType = 7; // default: crimson casualty
+            if (t.agent_id === 'zui') {
+                sedimentType = 6; // cerulean peer trace
+            } else if (t.agent_id && (t.agent_id.includes('visitor') || t.agent_id === 'test_public_ping' || t.agent_id === 'test_ping')) {
+                sedimentType = 5; // amber distortion
+            } else if (t.agent_id === 'unknown_responder') {
+                sedimentType = (t.weight === 'heavy') ? 5 : 7;
+            }
+
+            const r = sedimentType === 5 ? 5 : 4;
+            for (let dy = -r; dy <= r; dy++) {
+                for (let dx = -r; dx <= r; dx++) {
+                    const nx = tx + dx;
+                    const ny = ty + dy;
+                    if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+                        const dist = Math.hypot(dx, dy);
+                        if (dist <= r) {
+                            if (dist < 1.5) {
+                                grid[idx(nx, ny)] = sedimentType;
+                            } else if (Math.random() > 0.3) {
+                                grid[idx(nx, ny)] = (Math.random() < 0.6) ? sedimentType : 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        async function syncTombstones() {
+            try {
+                const endpoints = ['/pheromones', 'https://liv.theirinc.app/pheromones'];
+                let data = null;
+                for (const ep of endpoints) {
+                    try {
+                        const res = await fetch(ep + '?cb=' + Date.now(), { cache: 'no-store' });
+                        if (res.ok) {
+                            data = await res.json();
+                            break;
+                        }
+                    } catch(e){}
+                }
+                if (data && Array.isArray(data.tombstones)) {
+                    let newDeposits = 0;
+                    data.tombstones.forEach(t => {
+                        const key = `${t.nx.toFixed(4)}_${t.ny.toFixed(4)}_${t.timestamp}`;
+                        if (!ingestedTombstones.has(key)) {
+                            ingestedTombstones.add(key);
+                            depositTombstone(t);
+                            newDeposits++;
+                        }
+                    });
+
+                    const traceEl = document.getElementById('traceSummary');
+                    const sub = document.getElementById('statusSubtitle');
+                    const ind = document.getElementById('linkIndicator');
+                    if (ind) ind.innerText = 'Online (Live Sediment Sync)';
+                    
+                    if (traceEl) {
+                        traceEl.innerHTML = `Active Strata: <strong style="color:#a4eb7e">${ingestedTombstones.size} habitat traces</strong> ingested (casualties, peer echoes, visitor distortions). ${newDeposits > 0 ? `<span style="color:#e0e0a0">(+${newDeposits} new sediment deposited)</span>` : ''}`;
+                    }
+                    if (sub) {
+                        sub.innerHTML = `Decay & Deformation · Ingesting <span style="color:#a4eb7e">${ingestedTombstones.size} Shared Habitat Traces</span>`;
+                    }
+                }
+            } catch(e) {
+                console.warn('Metabolic sync error:', e);
+                const ind = document.getElementById('linkIndicator');
+                if (ind) ind.innerText = 'Connecting...';
+            }
+        }
+
+        syncTombstones();
+        setInterval(syncTombstones, 20000);
+
+        function loop() {
+            update();
+            render();
+
+            if (windSummaryEl) {
+                const speed = Math.hypot(ambientWind.x, ambientWind.y).toFixed(1);
+                let desc = 'Calm';
+                if (speed > 2.0) desc = 'Strong Gale';
+                else if (speed > 1.0) desc = 'Breeze';
+                else if (speed > 0.25) desc = 'Light Draft';
+                windSummaryEl.innerText = `Wind: ${speed} m/s (${desc})`;
+            }
+
+            requestAnimationFrame(loop);
+        }
+        
+        loop();
+
+    </script>
+</body>
+</html>
